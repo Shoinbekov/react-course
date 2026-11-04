@@ -1,0 +1,31 @@
+import { lazy } from 'react'
+import { Route, Routes } from 'react-router-dom'
+import RootLayout from './components/RootLayout'
+import CatalogPage from './pages/CatalogPage'
+import HomePage from './pages/HomePage'
+
+// Lazy loading: these pages are downloaded only when the user opens them.
+const MedicineDetailsPage = lazy(() => import('./pages/MedicineDetailsPage'))
+const AddMedicinePage = lazy(() => import('./pages/AddMedicinePage'))
+const DashboardPage = lazy(() => import('./pages/DashboardPage'))
+const AboutPage = lazy(() => import('./pages/AboutPage'))
+const LoginPage = lazy(() => import('./pages/LoginPage'))
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
+
+// App.jsx only describes routes. Page state lives in the pages (or in the URL).
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<RootLayout />}>
+        <Route index element={<HomePage />} />
+        <Route path="items" element={<CatalogPage />} />
+        <Route path="items/:id" element={<MedicineDetailsPage />} />
+        <Route path="dashboard" element={<DashboardPage />} />
+        <Route path="about" element={<AboutPage />} />
+        <Route path="login" element={<LoginPage />} />
+        <Route path="add" element={<AddMedicinePage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+  )
+}
