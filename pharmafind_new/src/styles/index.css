@@ -1047,3 +1047,14 @@ button.back-link {
   gap: 4px 12px;
   align-items: baseline;
 }
+
+.nav__button {
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  word-break: break-all;
+}

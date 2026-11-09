@@ -1,23 +1,21 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { createMedicine } from '../services/service'
 import MedicineForm from '../components/MedicineForm'
+import { useCreateMedicine } from '../hooks/useMedicineQueries'
 
 export default function AddMedicinePage() {
   const navigate = useNavigate()
-  const [submitting, setSubmitting] = useState(false)
+  const createMutation = useCreateMedicine()
   const [error, setError] = useState(null)
 
   async function handleCreate(data) {
-    setSubmitting(true)
     setError(null)
     try {
-      const created = await createMedicine(data)
-      // Go to the new medicine's page and show a success message there.
+      // On success the hook clears the medicine caches, so the catalog shows the new item.
+      const created = await createMutation.mutateAsync(data)
       navigate(`/items/${created.id}`, { state: { created: true } })
     } catch (err) {
       setError(err.message)
-      setSubmitting(false)
     }
   }
 
@@ -27,7 +25,7 @@ export default function AddMedicinePage() {
       <p className="muted">Fields marked with * are required. The new item is saved and appears in the catalog.</p>
       {error && <div className="notice notice--error">{error}</div>}
       <div className="panel">
-        <MedicineForm onSubmit={handleCreate} submitting={submitting} />
+        <MedicineForm onSubmit={handleCreate} submitting={createMutation.isPending} />
       </div>
     </section>
   )

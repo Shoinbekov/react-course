@@ -116,3 +116,34 @@ The app is a static site, so it can be deployed to Vercel, Netlify or GitHub Pag
 without extra server configuration.
 
 **Vercel:** import the GitHub repository → framework preset _Vite_ → build command `npm run build`, output directory `dist` → Deploy.
+
+## Environment variables
+
+Firebase keys are read from `.env.local` (not committed to git). Copy `.env.example`:
+
+```bash
+cp .env.example .env.local
+```
+
+Fill in the values from Firebase console → Project settings → Your apps → Web app config.
+On Vercel, add the same `VITE_FIREBASE_*` variables in Project Settings → Environment Variables and redeploy.
+
+## Authentication
+
+- Firebase Authentication with **Email/Password** and **Google** sign-in.
+- `AuthProvider` (`src/context/AuthContext.jsx`) listens to `onAuthStateChanged`, so the session survives a page refresh.
+- `useAuth` (`src/hooks/useAuth.js`) gives the current user and login functions.
+- `/profile` is protected: logged-out users are redirected to `/login` and returned to the page after login.
+- All Firebase calls are in `src/services/authService.js`.
+
+## Caching strategy (TanStack Query)
+
+- **What is cached:** the medicine catalog pages, the full list for the Dashboard, a single medicine, and its alternatives.
+- **Query keys:** every key starts with `'medicines'`, followed by the parameters, for example `['medicines', 'list', { search, category, page, ... }]`. Each filter and page has its own cache entry.
+- **Freshness:** data is fresh for **5 minutes** (`staleTime`). During that time, going back to a page shows cached data immediately and makes no request. After 5 minutes, cached data is still shown and refetched in the background.
+- **Garbage collection:** unused entries are removed after 10 minutes (`gcTime`).
+- **Invalidation:** after adding a medicine, `['medicines']` is invalidated, so every cached list, the dashboard, and details are refreshed on the next view. The app has no edit or delete for medicines yet, so only "create" invalidates the cache.
+- **Race conditions:** each query has its own key, so a slow old response can never overwrite a newer result. Requests also receive an `AbortSignal`.
+- **Loading / error / empty:** handled in each page with the query status. While a new page loads, the previous results stay on screen.
+
+Hooks live in `src/hooks/useMedicines.js` and `src/hooks/useMedicineQueries.js`. The cache defaults are set in `src/main.jsx`.

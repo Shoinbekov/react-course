@@ -1,5 +1,6 @@
 import { lazy } from 'react'
 import { Route, Routes } from 'react-router-dom'
+import ProtectedRoute from './components/ProtectedRoute'
 import RootLayout from './components/RootLayout'
 import CatalogPage from './pages/CatalogPage'
 import HomePage from './pages/HomePage'
@@ -10,6 +11,8 @@ const AddMedicinePage = lazy(() => import('./pages/AddMedicinePage'))
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
 const AboutPage = lazy(() => import('./pages/AboutPage'))
 const LoginPage = lazy(() => import('./pages/LoginPage'))
+const SignupPage = lazy(() => import('./pages/SignupPage'))
+const ProfilePage = lazy(() => import('./pages/ProfilePage'))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 
 // App.jsx only describes routes. Page state lives in the pages (or in the URL).
@@ -23,7 +26,14 @@ export default function App() {
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="about" element={<AboutPage />} />
         <Route path="login" element={<LoginPage />} />
+        <Route path="signup" element={<SignupPage />} />
         <Route path="add" element={<AddMedicinePage />} />
+
+        {/* Pages below need a logged-in user. */}
+        <Route element={<ProtectedRoute />}>
+          <Route path="profile" element={<ProfilePage />} />
+        </Route>
+
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

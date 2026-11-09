@@ -1,6 +1,4 @@
-import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { getMedicineById } from '../services/service'
 import AlternativesList from '../components/AlternativesList'
 import Badge from '../components/Badge'
 import QuantityPicker from '../components/QuantityPicker'
@@ -8,6 +6,7 @@ import Rating from '../components/Rating'
 import Spinner from '../components/Spinner'
 import StatusMessage from '../components/StatusMessage'
 import StockBadge from '../components/StockBadge'
+import { useMedicine } from '../hooks/useMedicineQueries'
 import { formatDate, formatPrice } from '../utils/format'
 
 export default function MedicineDetailsPage() {
@@ -15,49 +14,33 @@ export default function MedicineDetailsPage() {
   const location = useLocation()
   const navigate = useNavigate()
   const justCreated = location.state?.created === true
+  const { data: m, error, isPending, refetch } = useMedicine(id)
 
-  const [attempt, setAttempt] = useState(0)
-  const requestKey = `${id}#${attempt}`
-  const [result, setResult] = useState({ key: null, medicine: null, error: null })
-
-  useEffect(() => {
-    const controller = new AbortController()
-    getMedicineById(id, { signal: controller.signal })
-      .then((medicine) => setResult({ key: requestKey, medicine, error: null }))
-      .catch((error) => {
-        if (error.name !== 'AbortError') setResult({ key: requestKey, medicine: null, error })
-      })
-    // If the user clicks another medicine before this one loads, cancel the old request.
-    return () => controller.abort()
-  }, [id, requestKey])
-
+  // Back goes to the previous page if there is one (keeps catalog filters), otherwise to the list.
   function goBack() {
     if (location.key !== 'default') navigate(-1)
     else navigate('/items')
   }
 
-  if (result.key !== requestKey) return <Spinner label="Loading medicine…" />
+  if (isPending) return <Spinner label="Loading medicine…" />
 
-  if (result.error) {
-    const notFound = result.error.name === 'NotFoundError'
+  if (error) {
+    const notFound = error.name === 'NotFoundError'
     return (
       <StatusMessage
         tone="error"
         title={notFound ? 'Medicine not found' : 'Could not load this medicine'}
         actionLabel={notFound ? undefined : 'Try again'}
-        onAction={() => setAttempt((n) => n + 1)}
+        onAction={() => refetch()}
       >
-        {result.error.message} <Link to="/items">Back to the catalog</Link>
+        {error.message} <Link to="/items">Back to the catalog</Link>
       </StatusMessage>
     )
   }
 
-  const m = result.medicine
-
   return (
     <article className="details">
       <div className="details__nav">
-        {/* Back goes to the previous page if there is one (keeps catalog filters), otherwise to the list. */}
         <button type="button" className="back-link" onClick={goBack}>
           ← Back
         </button>

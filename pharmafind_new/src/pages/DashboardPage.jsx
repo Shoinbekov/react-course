@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Select from '../components/Select'
 import Spinner from '../components/Spinner'
 import StatusMessage from '../components/StatusMessage'
-import { CATEGORIES, getMedicines } from '../services/service'
+import { useAllMedicines } from '../hooks/useMedicines'
+import { CATEGORIES } from '../services/service'
 import { formatPrice } from '../utils/format'
 
 const AVAILABILITY_OPTIONS = [
@@ -12,30 +13,6 @@ const AVAILABILITY_OPTIONS = [
   { value: 'rx', label: 'Prescription only' },
   { value: 'otc', label: 'Without prescription' },
 ]
-
-// Loads ALL medicines once (the API returns pages, so we ask for a big page size).
-function useAllMedicines() {
-  const [attempt, setAttempt] = useState(0)
-  const [state, setState] = useState({ status: 'loading', items: [], error: null })
-
-  useEffect(() => {
-    const controller = new AbortController()
-    getMedicines({ pageSize: 1000 }, { signal: controller.signal })
-      .then((data) => setState({ status: 'success', items: data.items, error: null }))
-      .catch((error) => {
-        if (error.name !== 'AbortError') setState({ status: 'error', items: [], error })
-      })
-    return () => controller.abort()
-  }, [attempt])
-
-  // Retry shows the spinner right away, then runs the effect again.
-  function retry() {
-    setState({ status: 'loading', items: [], error: null })
-    setAttempt((n) => n + 1)
-  }
-
-  return { ...state, retry }
-}
 
 export default function DashboardPage() {
   const { status, items, error, retry } = useAllMedicines()
