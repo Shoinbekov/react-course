@@ -4,6 +4,7 @@ import ProtectedRoute from './components/ProtectedRoute'
 import RootLayout from './components/RootLayout'
 import CatalogPage from './pages/CatalogPage'
 import HomePage from './pages/HomePage'
+import OfflinePage from './pages/OfflinePage'
 
 // Lazy loading: these pages are downloaded only when the user opens them.
 const MedicineDetailsPage = lazy(() => import('./pages/MedicineDetailsPage'))
@@ -28,6 +29,7 @@ export default function App() {
         <Route path="login" element={<LoginPage />} />
         <Route path="signup" element={<SignupPage />} />
         <Route path="add" element={<AddMedicinePage />} />
+        <Route path="offline" element={<OfflinePage />} />
 
         {/* Pages below need a logged-in user. */}
         <Route element={<ProtectedRoute />}>

@@ -1,6 +1,6 @@
-import { NavLink, useNavigate } from 'react-router-dom'
+import { useState } from 'react'
+import { NavLink, Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
-import { getAuthErrorMessage } from '../services/authService'
 
 const LINKS = [
   { to: '/items', label: 'Items' },
@@ -9,48 +9,68 @@ const LINKS = [
 ]
 
 export default function NavBar() {
+  const [open, setOpen] = useState(false)
   const { user, loading, logout } = useAuth()
   const navigate = useNavigate()
 
-  async function handleLogout() {
-    try {
-      await logout()
-      navigate('/')
-    } catch (error) {
-      window.alert(getAuthErrorMessage(error))
-    }
+  const close = () => setOpen(false)
+
+  const handleLogout = async () => {
+    await logout()
+    close()
+    navigate('/')
   }
 
   return (
-    <header className="header">
-      <div className="container header__inner">
-        <NavLink to="/" className="logo" end>
-          <span className="logo__mark" aria-hidden="true">+</span>
+    <header className="site-header">
+      <div className="site-header__bar">
+        <Link to="/" className="brand" onClick={close}>
+          <span className="brand__icon">+</span>
           PharmaFind
-        </NavLink>
-        <nav className="nav" aria-label="Main">
-          {LINKS.map((link) => (
-            <NavLink key={link.to} to={link.to} className="nav__link">
-              {link.label}
-            </NavLink>
-          ))}
-          {!loading &&
-            (user ? (
-              <>
-                <NavLink to="/profile" className="nav__link">Profile</NavLink>
-                <button type="button" className="nav__link nav__button" onClick={handleLogout}>Logout</button>
-              </>
-            ) : (
-              <>
-                <NavLink to="/login" className="nav__link">Login</NavLink>
-                <NavLink to="/signup" className="nav__link">Signup</NavLink>
-              </>
-            ))}
-          <NavLink to="/add" className="nav__link nav__link--primary">
-            <span aria-hidden="true">+ </span>Add<span className="hide-sm"> medicine</span>
-          </NavLink>
-        </nav>
+        </Link>
+        <button
+          type="button"
+          className="menu-toggle"
+          aria-expanded={open}
+          aria-controls="main-menu"
+          onClick={() => setOpen((v) => !v)}
+        >
+          {open ? 'Закрыть' : 'Меню'}
+        </button>
       </div>
+
+      <nav id="main-menu" className={`site-nav ${open ? 'is-open' : ''}`} aria-label="Main">
+        {LINKS.map((link) => (
+          <NavLink key={link.to} to={link.to} className="site-nav__link" onClick={close}>
+            {link.label}
+          </NavLink>
+        ))}
+
+        {!loading &&
+          (user ? (
+            <>
+              <NavLink to="/profile" className="site-nav__link" onClick={close}>
+                Profile
+              </NavLink>
+              <button type="button" className="site-nav__link site-nav__button" onClick={handleLogout}>
+                Log out
+              </button>
+            </>
+          ) : (
+            <>
+              <NavLink to="/login" className="site-nav__link" onClick={close}>
+                Login
+              </NavLink>
+              <NavLink to="/signup" className="site-nav__link" onClick={close}>
+                Signup
+              </NavLink>
+            </>
+          ))}
+
+        <NavLink to="/add" className="site-nav__link site-nav__cta" onClick={close}>
+          + Add medicine
+        </NavLink>
+      </nav>
     </header>
   )
 }

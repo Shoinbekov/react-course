@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import App from './App'
 import { AuthProvider } from './context/AuthContext'
 import './styles/index.css'
+import PwaUpdatePrompt from './components/PwaUpdatePrompt'
+import ConnectionIndicator from './components/ConnectionIndicator'
 
 // Cache defaults for every query. A query's data is "fresh" for 5 minutes;
 // after that it is shown from cache but refetched in the background.
@@ -27,6 +29,8 @@ createRoot(document.getElementById('root')).render(
       <AuthProvider>
         <HashRouter>
           <App />
+          <PwaUpdatePrompt />
+          <ConnectionIndicator />
         </HashRouter>
       </AuthProvider>
     </QueryClientProvider>
