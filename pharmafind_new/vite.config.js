@@ -15,6 +15,7 @@ export default defineConfig({
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
         runtimeCaching: [
+          // Cache-first: картинки и шрифты
           {
             urlPattern: ({ request }) =>
               request.destination === 'image' || request.destination === 'font',
@@ -22,6 +23,17 @@ export default defineConfig({
             options: {
               cacheName: 'static-assets',
               expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 30 },
+            },
+          },
+          // Network-first: каталог лекарств (сеть, а если нет — сохранённая копия)
+          {
+            urlPattern: ({ url }) => url.pathname.endsWith('/api/medicines.json'),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'api-medicines',
+              networkTimeoutSeconds: 3,
+              expiration: { maxEntries: 5, maxAgeSeconds: 60 * 60 * 24 },
+              cacheableResponse: { statuses: [0, 200] },
             },
           },
         ],

@@ -1,16 +1,11 @@
 // Simulated REST API.
-// It behaves like a real server: every call is asynchronous (returns a Promise),
-// takes some time (random delay), works with JSON and keeps data in localStorage,
-// so medicines you add are still there after a page reload.
+// The catalog is a static JSON file (public/api/medicines.json) that is loaded
+// over the network and cached by the service worker (NetworkFirst).
+// Medicines added by the user are kept in localStorage.
 import seedData from '../data/medicines.json'
 
-const STORAGE_KEY = 'pharmafind.medicines.v1'
-const MIN_DELAY = 300
-const MAX_DELAY = 900
-
-// Probability (0..1) that a request fails with a "network error".
-// Keep 0 for normal use. Set it to e.g. 0.3 to see the error state in the UI.
-const FAIL_RATE = 0
+const STORAGE_KEY = 'pharmafind.added.v1'
+const DATA_URL = `${import.meta.env.BASE_URL}api/medicines.json`
 
 export const CATEGORIES = [...new Set(seedData.map((m) => m.category))].sort()
 export const FORMS = [...new Set(seedData.map((m) => m.form))].sort()
@@ -24,64 +19,40 @@ export const SORT_OPTIONS = [
   { value: 'newest', label: 'Newest first' },
 ]
 
-// ---------- "database" (localStorage) ----------
+// ---------- storage ----------
 
-function readAll() {
+function readAdded() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) return JSON.parse(raw)
+    return raw ? JSON.parse(raw) : []
   } catch {
-    // Broken JSON or storage blocked — fall back to the seed data below.
+    return []
   }
-  writeAll(seedData)
-  return seedData
 }
 
-function writeAll(medicines) {
+function writeAdded(list) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(medicines))
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list))
   } catch {
     // Storage can be unavailable (private mode). The app still works for this session.
   }
 }
 
-// ---------- helpers that imitate the network ----------
-
-function abortError() {
-  return new DOMException('The request was aborted', 'AbortError')
+// Loads the catalog from the network (or from the service worker cache when offline).
+async function loadCatalog(signal) {
+  let response
+  try {
+    response = await fetch(DATA_URL, { signal })
+  } catch (error) {
+    if (error.name === 'AbortError') throw error
+    throw new Error('Network error: the server did not respond. Please try again.')
+  }
+  if (!response.ok) throw new Error('Could not load the catalog. Please try again.')
+  const catalog = await response.json()
+  return [...catalog, ...readAdded()]
 }
 
-// Waits a random time, then resolves with the result of `work()`.
-// Supports AbortController: if the signal is aborted, the Promise rejects with AbortError.
-function respond(work, signal) {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(abortError())
-      return
-    }
-
-    const delay = MIN_DELAY + Math.random() * (MAX_DELAY - MIN_DELAY)
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', onAbort)
-      if (Math.random() < FAIL_RATE) {
-        reject(new Error('Network error: the server did not respond. Please try again.'))
-        return
-      }
-      try {
-        // JSON round-trip = the caller gets a fresh copy, like data from a real server.
-        resolve(JSON.parse(JSON.stringify(work())))
-      } catch (error) {
-        reject(error)
-      }
-    }, delay)
-
-    function onAbort() {
-      clearTimeout(timer)
-      reject(abortError())
-    }
-    signal?.addEventListener('abort', onAbort, { once: true })
-  })
-}
+// ---------- errors ----------
 
 class NotFoundError extends Error {
   constructor(message) {
@@ -97,7 +68,7 @@ class ValidationError extends Error {
   }
 }
 
-// ---------- query logic (what a server would do) ----------
+// ---------- query logic ----------
 
 function compare(sort) {
   switch (sort) {
@@ -134,87 +105,74 @@ function matches(medicine, { search, category, form, availability, maxPrice }) {
 
 // ---------- public API ----------
 
-/**
- * GET /medicines?search=&category=&form=&availability=&maxPrice=&sort=&page=&pageSize=
- * Returns { items, total, page, totalPages }.
- */
-export function getMedicines(query, { signal } = {}) {
-  return respond(() => {
-    const {
-      search = '',
-      category = '',
-      form = '',
-      availability = 'all',
-      maxPrice = '',
-      sort = 'name-asc',
-      page = 1,
-      pageSize = 12,
-    } = query
+/** GET /medicines?search=&category=&form=&availability=&maxPrice=&sort=&page=&pageSize= */
+export async function getMedicines(query = {}, { signal } = {}) {
+  const {
+    search = '',
+    category = '',
+    form = '',
+    availability = 'all',
+    maxPrice = '',
+    sort = 'name-asc',
+    page = 1,
+    pageSize = 12,
+  } = query
 
-    const filtered = readAll()
-      .filter((m) => matches(m, { search, category, form, availability, maxPrice }))
-      .sort(compare(sort))
+  const all = await loadCatalog(signal)
+  const filtered = all
+    .filter((m) => matches(m, { search, category, form, availability, maxPrice }))
+    .sort(compare(sort))
 
-    const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
-    const safePage = Math.min(Math.max(1, page), totalPages)
-    const start = (safePage - 1) * pageSize
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const safePage = Math.min(Math.max(1, page), totalPages)
+  const start = (safePage - 1) * pageSize
 
-    return {
-      items: filtered.slice(start, start + pageSize),
-      total: filtered.length,
-      page: safePage,
-      totalPages,
-    }
-  }, signal)
+  return {
+    items: filtered.slice(start, start + pageSize),
+    total: filtered.length,
+    page: safePage,
+    totalPages,
+  }
 }
 
 /** GET /medicines/:id */
-export function getMedicineById(id, { signal } = {}) {
-  return respond(() => {
-    const medicine = readAll().find((m) => m.id === Number(id))
-    if (!medicine) throw new NotFoundError(`Medicine #${id} was not found.`)
-    return medicine
-  }, signal)
+export async function getMedicineById(id, { signal } = {}) {
+  const medicine = (await loadCatalog(signal)).find((m) => m.id === Number(id))
+  if (!medicine) throw new NotFoundError(`Medicine #${id} was not found.`)
+  return medicine
 }
 
-/** GET /medicines?ingredient=… — other offers with the same active ingredient. */
-export function getAlternatives(id, activeIngredient, { signal } = {}) {
-  return respond(
-    () =>
-      readAll()
-        .filter((m) => m.id !== Number(id) && m.activeIngredient === activeIngredient)
-        .sort((a, b) => a.price - b.price)
-        .slice(0, 4),
-    signal,
-  )
+/** Other offers with the same active ingredient. */
+export async function getAlternatives(id, activeIngredient, { signal } = {}) {
+  const all = await loadCatalog(signal)
+  return all
+    .filter((m) => m.id !== Number(id) && m.activeIngredient === activeIngredient)
+    .sort((a, b) => a.price - b.price)
+    .slice(0, 4)
 }
 
 /** POST /medicines */
-export function createMedicine(data) {
-  return respond(() => {
-    const name = data.name?.trim()
-    if (!name) throw new ValidationError('Name is required.')
-    if (!(Number(data.price) > 0)) throw new ValidationError('Price must be greater than 0.')
+export async function createMedicine(data) {
+  const name = data.name?.trim()
+  if (!name) throw new ValidationError('Name is required.')
+  if (!(Number(data.price) > 0)) throw new ValidationError('Price must be greater than 0.')
 
-    const all = readAll()
-    const medicine = {
-      ...data,
-      id: Math.max(0, ...all.map((m) => m.id)) + 1,
-      name,
-      price: Number(data.price),
-      inStock: Number(data.inStock),
-      rating: 0,
-      addedAt: new Date().toISOString().slice(0, 10),
-    }
-    writeAll([...all, medicine])
-    return medicine
-  })
+  const all = await loadCatalog()
+  const medicine = {
+    ...data,
+    id: Math.max(0, ...all.map((m) => m.id)) + 1,
+    name,
+    price: Number(data.price),
+    inStock: Number(data.inStock),
+    rating: 0,
+    addedAt: new Date().toISOString().slice(0, 10),
+  }
+  writeAdded([...readAdded(), medicine])
+  return medicine
 }
 
-/** Restores the original 120 records (removes everything the user added). */
-export function resetDatabase() {
-  return respond(() => {
-    writeAll(seedData)
-    return { total: seedData.length }
-  })
+/** Removes everything the user added. */
+export async function resetDatabase() {
+  writeAdded([])
+  return { total: seedData.length }
 }
