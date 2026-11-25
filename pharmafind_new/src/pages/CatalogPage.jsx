@@ -6,7 +6,7 @@ import SearchBar from '../components/SearchBar'
 import Spinner from '../components/Spinner'
 import StatusMessage from '../components/StatusMessage'
 import { useCatalogQuery } from '../hooks/useCatalogQuery'
-import { useMedicines } from '../hooks/useMedicines'
+import { useCatalogData as useMedicines } from '../hooks/useCatalogData'
 
 // Filters, search, sort and page are read from the URL (see useCatalogQuery).
 export default function CatalogPage() {

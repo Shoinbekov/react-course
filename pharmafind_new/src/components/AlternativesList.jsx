@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { useAlternatives } from '../hooks/useMedicineQueries'
+import { useAlternatives } from '../hooks/useAlternativesData'
 import { formatPrice } from '../utils/format'
 import Spinner from './Spinner'
 

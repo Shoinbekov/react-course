@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import MedicineForm from '../components/MedicineForm'
-import { useCreateMedicine } from '../hooks/useMedicineQueries'
+import { useCreateMedicine } from '../hooks/useMedicineData'
 
 export default function AddMedicinePage() {
   const navigate = useNavigate()
@@ -11,7 +11,7 @@ export default function AddMedicinePage() {
   async function handleCreate(data) {
     setError(null)
     try {
-      // On success the hook clears the medicine caches, so the catalog shows the new item.
+      // On success the Redux thunk refreshes the catalog, so the new item shows up in the list.
       const created = await createMutation.mutateAsync(data)
       navigate(`/items/${created.id}`, { state: { created: true } })
     } catch (err) {

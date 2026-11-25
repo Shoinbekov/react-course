@@ -6,7 +6,7 @@ import Rating from '../components/Rating'
 import Spinner from '../components/Spinner'
 import StatusMessage from '../components/StatusMessage'
 import StockBadge from '../components/StockBadge'
-import { useMedicine } from '../hooks/useMedicineQueries'
+import { useMedicine } from '../hooks/useMedicineData'
 import { formatDate, formatPrice } from '../utils/format'
 
 export default function MedicineDetailsPage() {

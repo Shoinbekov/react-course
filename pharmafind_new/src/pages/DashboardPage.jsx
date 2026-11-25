@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import Select from '../components/Select'
 import Spinner from '../components/Spinner'
 import StatusMessage from '../components/StatusMessage'
-import { useAllMedicines } from '../hooks/useMedicines'
+import { useAllMedicinesData as useAllMedicines } from '../hooks/useDashboardData'
 import { CATEGORIES } from '../services/service'
 import { formatPrice } from '../utils/format'
 
