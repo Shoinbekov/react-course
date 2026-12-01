@@ -4,17 +4,15 @@ import { fetchMedicines } from '../features/catalog/catalogSlice'
 import { selectCatalogData, selectCatalogStatus } from '../features/catalog/catalogSelectors'
 import { useDebouncedValue } from './useDebouncedValue'
 
-const PAGE_SIZE = 12
-
-// Тот же результат, что и у старого useMedicines, но данные берутся из Redux.
+// Data-fetching hook for the catalogue list: loading, error and data states from Redux.
 export function useCatalogData(query) {
   const dispatch = useDispatch()
   const search = useDebouncedValue(query.search, 400)
-  const { category, form, availability, maxPrice, sort, page } = query
+  const { category, form, manufacturer, availability, maxPrice, sort, page, pageSize } = query
 
   const params = useMemo(
-    () => ({ search, category, form, availability, maxPrice, sort, page, pageSize: PAGE_SIZE }),
-    [search, category, form, availability, maxPrice, sort, page],
+    () => ({ search, category, form, manufacturer, availability, maxPrice, sort, page, pageSize }),
+    [search, category, form, manufacturer, availability, maxPrice, sort, page, pageSize],
   )
 
   const reduxStatus = useSelector(selectCatalogStatus)
@@ -36,6 +34,6 @@ export function useCatalogData(query) {
     error: error ? new Error(error) : null,
     retry,
     isTyping: search !== query.search,
-    pageSize: PAGE_SIZE,
+    pageSize,
   }
 }

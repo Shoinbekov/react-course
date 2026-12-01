@@ -6,13 +6,15 @@ export const INITIAL_QUERY = {
   search: '',
   category: '',
   form: '',
+  manufacturer: '',
   availability: 'all',
   maxPrice: '',
   sort: 'name-asc',
+  pageSize: 12,
   page: 1,
 }
 
-const FILTER_KEYS = ['search', 'category', 'form', 'availability', 'maxPrice', 'sort']
+const FILTER_KEYS = ['search', 'category', 'form', 'manufacturer', 'availability', 'maxPrice', 'sort']
 
 // The catalog state lives in the URL (?category=…&page=2), so a filtered
 // page can be bookmarked, refreshed, and returned to with Back / Forward.
@@ -24,9 +26,11 @@ export function useCatalogQuery() {
       search: searchParams.get('search') ?? '',
       category: searchParams.get('category') ?? '',
       form: searchParams.get('form') ?? '',
+      manufacturer: searchParams.get('manufacturer') ?? '',
       availability: searchParams.get('availability') || 'all',
       maxPrice: searchParams.get('maxPrice') ?? '',
       sort: searchParams.get('sort') || 'name-asc',
+      pageSize: Number(searchParams.get('pageSize')) || 12,
       page: Math.max(1, Number(searchParams.get('page')) || 1),
     }),
     [searchParams],
@@ -40,7 +44,7 @@ export function useCatalogQuery() {
         (prev) => {
           const next = new URLSearchParams(prev)
           Object.entries(changes).forEach(([key, value]) => {
-            if (value === '' || value == null || value === INITIAL_QUERY[key]) next.delete(key)
+            if (value === '' || value == null || String(value) === String(INITIAL_QUERY[key])) next.delete(key)
             else next.set(key, String(value))
           })
           if (!('page' in changes)) next.delete('page')

@@ -1,149 +1,201 @@
-# PharmaFind — medicine catalog (React SPA)
+# PharmaFind — medicine catalog for Almaty pharmacies
 
-PharmaFind is a single page application for searching and comparing medicines in Almaty pharmacies.
-You can search by name, active ingredient or manufacturer, filter by category, form, availability and price,
-sort the results, open a medicine to see its details and cheaper alternatives with the same active ingredient,
-and add new medicines through a form.
+PharmaFind is a React single page application for searching and comparing medicines.
+Users search the catalogue of 120 medicines, filter and sort it, open a medicine to see its details and
+cheaper alternatives, sign up or log in, buy medicines (orders), keep favorites, and see statistics on a dashboard.
+The app is installable as a PWA and keeps working offline for pages that were already opened.
 
-**Live demo:** https://react-course-one-beta.vercel.app
+**Live demo:** _add your Vercel URL here_
+**Repository:** _add your GitHub URL here_
 
-## Features
+## Requirements checklist
 
-| Requirement                                                              | Where                                                                                               |
-| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| List view with 120 initial records                                       | `src/pages/CatalogPage.jsx`, data in `src/data/medicines.json`                                      |
-| Detail view                                                              | `src/pages/MedicineDetailsPage.jsx` (`/#/medicines/:id`)                                            |
-| Controlled form for adding an item, with validation                      | `src/components/MedicineForm.jsx`, `src/pages/AddMedicinePage.jsx`                                  |
-| Search (debounced, 400 ms)                                               | `src/components/SearchBar.jsx`, `src/hooks/useDebouncedValue.js`                                    |
-| Filtering: category, form, availability (in stock / OTC / Rx), max price | `src/components/FilterPanel.jsx`                                                                    |
-| Sorting: name, price, rating, newest                                     | `src/components/FilterPanel.jsx`, `src/api/medicinesApi.js`                                         |
-| Pagination (12 per page)                                                 | `src/components/Pagination.jsx`                                                                     |
-| Loading / error / empty / success states                                 | `src/pages/CatalogPage.jsx`, `src/components/StatusMessage.jsx`, `LoadingGrid.jsx`, `Spinner.jsx`   |
-| Effect cleanup and race-condition protection                             | `AbortController` in `src/hooks/useMedicines.js`, `MedicineDetailsPage.jsx`, `AlternativesList.jsx` |
-| State reset with `key`                                                   | `<QuantityPicker key={medicine.id} />` in `MedicineDetailsPage.jsx`                                 |
+| Requirement                                                            | Where it is implemented                                                                                                                              |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Primary entity "Medicines", 120 records                                | `src/data/medicines.json`, `src/services/service.js`                                                                                                 |
+| Search by server-style API with 5+ filters, sorting, pagination        | `getMedicines()` in `src/services/service.js`; filters in `src/components/FilterPanel.jsx`                                                           |
+| Details endpoint by ID, 7+ fields                                      | `getMedicineById()`; `src/pages/MedicineDetailsPage.jsx`                                                                                             |
+| Secondary entity "Orders" with full CRUD                               | `createOrder`, `getOrders`, `updateOrder`, `deleteOrder` in `service.js`; `src/pages/OrdersPage.jsx`                                                 |
+| Custom business feature                                                | Buying a medicine creates an order and reduces the stock, visible in the catalogue, on the dashboard and in the profile (`src/hooks/usePersonal.js`) |
+| Signup with password rules, login, logout, protected routes            | `src/pages/SignupPage.jsx`, `src/pages/LoginPage.jsx`, `src/components/ProtectedRoute.jsx`                                                           |
+| Personal data stored per user and kept after logout                    | Favorites and orders are keyed by user ID in `service.js`                                                                                            |
+| Profile with favorites and purchases                                   | `src/pages/ProfilePage.jsx`, `src/pages/OrdersPage.jsx`                                                                                              |
+| Global state separate from UI state                                    | Redux Toolkit (`src/store`, `src/features`), React Context (`AuthContext`, `PersonalContext`)                                                        |
+| 3+ custom hooks                                                        | `useDebouncedValue`, `useCatalogData` (data + loading/error), `useMedicine`, `useDashboardData`, `usePersonal` (business logic)                      |
+| Lazy loading with `React.lazy` and `Suspense`                          | `src/App.jsx`, `src/components/RootLayout.jsx`                                                                                                       |
+| Nested routes, dynamic routes, custom 404                              | `src/App.jsx` (`/items/:id`, `*` → `NotFoundPage`)                                                                                                   |
+| Search params synced with URL                                          | `src/hooks/useCatalogQuery.js` (`useSearchParams`)                                                                                                   |
+| Debounce                                                               | `src/hooks/useDebouncedValue.js` (400 ms)                                                                                                            |
+| Stale responses and duplicate requests                                 | `condition` and `requestId` checks in `src/features/*/*Slice.js`                                                                                     |
+| Dashboard: 4+ calculated stats, 2 breakdowns, interactive filters      | `src/pages/DashboardPage.jsx`, `src/features/dashboard/dashboardSelectors.js`                                                                        |
+| PWA: manifest, service worker, offline page, status indicator, caching | `vite.config.js`, `public/manifest.json`, `src/pages/OfflinePage.jsx`, `src/components/ConnectionIndicator.jsx`                                      |
+| Responsive layout                                                      | `src/styles/index.css`                                                                                                                               |
 
-## Data source — simulated API
+## Setup
 
-The app uses a **simulated REST API** (`src/api/medicinesApi.js`):
+Requirements: Node.js 20.19+ (or 22+) and npm.
 
-- every function returns a **Promise** and answers after a random **delay** (300–900 ms);
-- data is **JSON**; the seed contains **120 medicines** (`src/data/medicines.json`);
-- data is stored in **`localStorage`**, so added medicines survive a page reload;
-- search, filtering, sorting and pagination are done "on the server" (inside the API), the UI only sends the query;
-- requests can be cancelled with an `AbortSignal`, like `fetch`;
-- `FAIL_RATE` at the top of the file makes requests fail randomly — set it to `0.3` to see the error state.
+```bash
+npm install
+cp .env.example .env.local      # Windows: copy .env.example .env.local
+# fill in the Firebase values in .env.local
+npm run dev                     # http://localhost:5173
+```
 
-| Function                                      | Imitates                                                                     |
-| --------------------------------------------- | ---------------------------------------------------------------------------- |
-| `getMedicines(query, { signal })`             | `GET /medicines?search=&category=&form=&availability=&maxPrice=&sort=&page=` |
-| `getMedicineById(id, { signal })`             | `GET /medicines/:id`                                                         |
-| `getAlternatives(id, ingredient, { signal })` | `GET /medicines?ingredient=…`                                                |
-| `createMedicine(data)`                        | `POST /medicines`                                                            |
+Other scripts:
 
-The seed file is generated by `scripts/generate-data.mjs` (`npm run generate-data`).
-Medicine names are real generic/brand names; prices, stock and ratings are demo values.
+```bash
+npm run lint      # ESLint
+npm run build     # production build in dist/
+npm run preview   # serve the production build
+```
+
+### Firebase setup
+
+1. Create a project in the Firebase console and register a Web app.
+2. Authentication → Sign-in method → enable **Email/Password** and **Google**.
+3. Authentication → Settings → Authorized domains: add your Vercel domain (`localhost` is added by default).
+4. Copy the Web app config values into `.env.local`.
+
+### Environment variables
+
+| Variable                            | Description                  |
+| ----------------------------------- | ---------------------------- |
+| `VITE_FIREBASE_API_KEY`             | Firebase Web API key         |
+| `VITE_FIREBASE_AUTH_DOMAIN`         | Firebase auth domain         |
+| `VITE_FIREBASE_PROJECT_ID`          | Firebase project ID          |
+| `VITE_FIREBASE_STORAGE_BUCKET`      | Firebase storage bucket      |
+| `VITE_FIREBASE_MESSAGING_SENDER_ID` | Firebase messaging sender ID |
+| `VITE_FIREBASE_APP_ID`              | Firebase app ID              |
+
+`.env.local` is not committed to git. On Vercel, add the same variables in
+Project → Settings → Environment Variables (type **Plain text**; "Secret" is not allowed for `VITE_` variables), then redeploy.
+
+## Deployment (Vercel)
+
+1. Push the repository to GitHub.
+2. Vercel → Add New → Project → import the repository.
+3. Framework preset **Vite**, build command `npm run build`, output directory `dist`.
+4. Add the six `VITE_FIREBASE_*` variables and deploy.
+
+The app uses `HashRouter` and `base: './'`, so every page (for example `/#/items/5`) works after a refresh without server rewrites.
+
+## Pages
+
+| Route                   | Page                                                       | Access                      |
+| ----------------------- | ---------------------------------------------------------- | --------------------------- |
+| `/#/`                   | Home                                                       | public                      |
+| `/#/items`              | Catalogue: search, filters, sorting, page size, pagination | public                      |
+| `/#/items/:id`          | Medicine details, Buy, favorites, alternatives             | public (buying needs login) |
+| `/#/dashboard`          | Statistics and breakdowns                                  | public                      |
+| `/#/add`                | Add a medicine (validated form)                            | public                      |
+| `/#/about`              | About the project                                          | public                      |
+| `/#/login`, `/#/signup` | Authentication                                             | public                      |
+| `/#/orders`             | My orders: list, change quantity, cancel (CRUD)            | login required              |
+| `/#/profile`            | Account, favorites, purchase summary                       | login required              |
+| `/#/offline`            | Offline page                                               | public                      |
+| anything else           | 404 page                                                   | public                      |
+
+## Simulated API
+
+The "server" is `src/services/service.js`. Every function returns a Promise, data is JSON, and
+the catalogue is loaded over HTTP from `public/api/medicines.json` (so the service worker can cache it).
+User data (added medicines, stock changes, orders, favorites) is stored in `localStorage`
+under the keys `pharmafind.*.v1`. Components never use `localStorage` directly.
+
+### Medicines (primary entity)
+
+| Function                                            | Imitates                     | Parameters / result                                                                                                                                                                                                                                                                  |
+| --------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `getMedicines(query, { signal })`                   | `GET /medicines`             | `search`, `category`, `form`, `manufacturer`, `availability` (`all`, `in-stock`, `otc`, `rx`), `maxPrice`, `sort` (`name-asc`, `name-desc`, `price-asc`, `price-desc`, `rating-desc`, `newest`), `page`, `pageSize` (1–1000). Returns `{ items, total, page, pageSize, totalPages }` |
+| `getMedicineById(id, { signal })`                   | `GET /medicines/:id`         | returns one medicine; throws `NotFoundError` for an unknown ID                                                                                                                                                                                                                       |
+| `getMedicinesByIds(ids)`                            | `GET /medicines?ids=`        | medicines with the given IDs (favorites)                                                                                                                                                                                                                                             |
+| `getAlternatives(id, activeIngredient, { signal })` | `GET /medicines?ingredient=` | up to 4 cheaper or other offers with the same active ingredient                                                                                                                                                                                                                      |
+| `createMedicine(data)`                              | `POST /medicines`            | validates name and price; throws `ValidationError`                                                                                                                                                                                                                                   |
+| `resetDatabase()`                                   | `POST /reset`                | removes added medicines and stock changes                                                                                                                                                                                                                                            |
+
+### Favorites (per user)
+
+| Function                              | Imitates                               | Result                |
+| ------------------------------------- | -------------------------------------- | --------------------- |
+| `getFavorites(userId)`                | `GET /users/:id/favorites`             | array of medicine IDs |
+| `setFavorite(userId, medicineId, on)` | `PUT /users/:id/favorites/:medicineId` | updated array of IDs  |
+
+### Orders (secondary entity, full CRUD, per user)
+
+| Function                                     | Operation                          | Rules                                                    |
+| -------------------------------------------- | ---------------------------------- | -------------------------------------------------------- |
+| `getOrders(userId)`                          | **Read** — `GET /users/:id/orders` | newest first                                             |
+| `createOrder(userId, medicineId, quantity)`  | **Create** — `POST /orders`        | quantity 1–99; not more than the stock; stock is reduced |
+| `updateOrder(userId, orderId, { quantity })` | **Update** — `PATCH /orders/:id`   | owner only; the stock is adjusted by the difference      |
+| `deleteOrder(userId, orderId)`               | **Delete** — `DELETE /orders/:id`  | owner only; the packages go back to stock                |
+
+Errors are `Error` objects with a `name`: `NotFoundError`, `ValidationError`, `ForbiddenError`.
+
+## Caching and state
+
+- **Redux catalogue cache:** the list request key is compared with the last successful key (`condition`), so the same query is not sent twice.
+  Each response is accepted only if its `requestId` is the latest one (stale responses are ignored).
+- **Redux invalidation:** after a purchase, changing or cancelling an order, the catalogue, dashboard and alternatives are invalidated,
+  so the stock shown everywhere is up to date.
+- **Service worker (Workbox):** the app shell and the catalogue JSON use NetworkFirst (`public/api/medicines.json`, 3 s timeout, 24 h);
+  images and fonts use CacheFirst (30 days).
+
+| State                                                 | Where                                                 |
+| ----------------------------------------------------- | ----------------------------------------------------- |
+| Catalogue list, details, dashboard data, alternatives | Redux (`src/features`)                                |
+| Authentication (current user)                         | `AuthContext` (`src/context/AuthContext.jsx`)         |
+| Favorites and orders of the signed-in user            | `PersonalContext` (`src/context/PersonalContext.jsx`) |
+| Search, filters, sort, page                           | URL query parameters                                  |
+| Form values, quantity to buy                          | component state                                       |
+
+## Custom hooks
+
+| Hook                | Type               | Purpose                                                                |
+| ------------------- | ------------------ | ---------------------------------------------------------------------- |
+| `useDebouncedValue` | debounce           | delays the search text by 400 ms                                       |
+| `useCatalogData`    | data fetching      | loads the list with loading / error / data states from Redux           |
+| `useCatalogQuery`   | URL state          | reads and writes filters, sort, page size and page in the URL          |
+| `useMedicine`       | data fetching      | loads one medicine; maps `NotFoundError` to a not-found state          |
+| `useDashboardData`  | data + calculation | loads all medicines, statistics come from memoized selectors           |
+| `usePersonal`       | business logic     | rules for favorites and purchases, quantity checks, Redux invalidation |
+| `useAuth`           | context            | current user and auth functions                                        |
+| `useOnlineStatus`   | browser state      | online / offline indicator                                             |
 
 ## Project structure
 
 ```
 src/
-├── api/medicinesApi.js        simulated API (Promises, delay, JSON, localStorage)
-├── data/medicines.json        120 seed records
-├── hooks/
-│   ├── useMedicines.js        loads the catalog page: status, data, error, retry
-│   └── useDebouncedValue.js   debounce for the search box
-├── components/                reusable UI components
-│   ├── Layout.jsx             header, navigation, footer
-│   ├── SearchBar.jsx
-│   ├── FilterPanel.jsx        filters + sorting
-│   ├── Select.jsx             labelled <select>
-│   ├── MedicineGrid.jsx       list of cards
-│   ├── MedicineCard.jsx
-│   ├── Pagination.jsx
-│   ├── StatusMessage.jsx      error and empty states
-│   ├── LoadingGrid.jsx        skeleton cards
-│   ├── Spinner.jsx
-│   ├── Badge.jsx, StockBadge.jsx, Rating.jsx
-│   ├── QuantityPicker.jsx     packages counter + total price
-│   ├── AlternativesList.jsx   same ingredient, other manufacturers
-│   ├── MedicineForm.jsx       controlled add form
-│   └── FormField.jsx
-├── pages/
-│   ├── CatalogPage.jsx        list view
-│   ├── MedicineDetailsPage.jsx detail view
-│   ├── AddMedicinePage.jsx
-│   └── NotFoundPage.jsx
-├── utils/format.js            price and date formatting
-├── App.jsx                    routes + catalog query state
-└── main.jsx                   entry point, HashRouter
+├── App.jsx                     routes (nested, lazy, protected, 404)
+├── main.jsx                    providers: Redux → Auth → Personal → Router
+├── firebase.js                 Firebase initialization
+├── services/
+│   ├── service.js              simulated API (medicines, favorites, orders)
+│   └── authService.js          Firebase Auth calls and error messages
+├── context/                    AuthContext, PersonalContext (+ context objects)
+├── store/index.js              Redux store
+├── features/                   Redux slices and selectors
+│   ├── catalog/
+│   ├── medicines/
+│   ├── dashboard/
+│   └── alternatives/
+├── hooks/                      custom hooks (see table above)
+├── pages/                      one file per page
+├── components/                 reusable UI components
+├── data/medicines.json         seed catalogue (120 medicines)
+├── utils/format.js             price and date formatting
+└── styles/index.css            responsive styles
 ```
 
-## Where state lives
+## Offline and installation
 
-| State                                       | Component                              | Why                                                                                                                                    |
-| ------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Catalog query (search, filters, sort, page) | `App`                                  | `CatalogPage` unmounts when a detail page opens; keeping the query in `App` restores the same search and page after "Back to catalog". |
-| Loaded page, loading/error status           | `useMedicines` (used by `CatalogPage`) | only the catalog needs it                                                                                                              |
-| Loaded medicine                             | `MedicineDetailsPage`                  | belongs to one page                                                                                                                    |
-| Alternatives                                | `AlternativesList`                     | the component loads its own data                                                                                                       |
-| Number of packages                          | `QuantityPicker`                       | local UI state; reset with `key` when the medicine changes                                                                             |
-| Form values, touched fields                 | `MedicineForm`                         | local to the form                                                                                                                      |
-| Submitting / server error                   | `AddMedicinePage`                      | the page talks to the API                                                                                                              |
+- Install: the browser offers "Install app" (manifest in `public/manifest.json`, icons 192 and 512 px).
+- After the first visit, the app shell and the catalogue are cached. Pages that were opened before work offline.
+- The connection indicator in the corner shows whether the browser is online.
+- Login and signup need the internet (Firebase). When offline they redirect to `/#/offline`.
+- New versions are offered through the update prompt (`src/components/PwaUpdatePrompt.jsx`).
 
-Loading status is **derived**: each response is stored together with the key of the request it belongs to;
-if that key differs from the current one, the current request is still loading.
+## Known limitations
 
-## Tech stack
-
-React 19, React Router 7 (`HashRouter`), Vite, plain CSS (responsive, CSS variables), ESLint with `eslint-plugin-react-hooks`.
-
-## Run locally
-
-Requires Node.js 20.19+ (or 22+).
-
-```bash
-npm install
-npm run dev       # http://localhost:5173
-npm run lint
-npm run build     # production build in dist/
-npm run preview   # serve the production build
-```
-
-## Deployment
-
-The app is a static site, so it can be deployed to Vercel, Netlify or GitHub Pages.
-`HashRouter` and `base: './'` in `vite.config.js` make every page (including `/#/medicines/5`) work after a refresh
-without extra server configuration.
-
-**Vercel:** import the GitHub repository → framework preset _Vite_ → build command `npm run build`, output directory `dist` → Deploy.
-
-## Environment variables
-
-Firebase keys are read from `.env.local` (not committed to git). Copy `.env.example`:
-
-```bash
-cp .env.example .env.local
-```
-
-Fill in the values from Firebase console → Project settings → Your apps → Web app config.
-On Vercel, add the same `VITE_FIREBASE_*` variables in Project Settings → Environment Variables and redeploy.
-
-## Authentication
-
-- Firebase Authentication with **Email/Password** and **Google** sign-in.
-- `AuthProvider` (`src/context/AuthContext.jsx`) listens to `onAuthStateChanged`, so the session survives a page refresh.
-- `useAuth` (`src/hooks/useAuth.js`) gives the current user and login functions.
-- `/profile` is protected: logged-out users are redirected to `/login` and returned to the page after login.
-- All Firebase calls are in `src/services/authService.js`.
-
-## Caching strategy (TanStack Query)
-
-- **What is cached:** the medicine catalog pages, the full list for the Dashboard, a single medicine, and its alternatives.
-- **Query keys:** every key starts with `'medicines'`, followed by the parameters, for example `['medicines', 'list', { search, category, page, ... }]`. Each filter and page has its own cache entry.
-- **Freshness:** data is fresh for **5 minutes** (`staleTime`). During that time, going back to a page shows cached data immediately and makes no request. After 5 minutes, cached data is still shown and refetched in the background.
-- **Garbage collection:** unused entries are removed after 10 minutes (`gcTime`).
-- **Invalidation:** after adding a medicine, `['medicines']` is invalidated, so every cached list, the dashboard, and details are refreshed on the next view. The app has no edit or delete for medicines yet, so only "create" invalidates the cache.
-- **Race conditions:** each query has its own key, so a slow old response can never overwrite a newer result. Requests also receive an `AbortSignal`.
-- **Loading / error / empty:** handled in each page with the query status. While a new page loads, the previous results stay on screen.
-
-Hooks live in `src/hooks/useMedicines.js` and `src/hooks/useMedicineQueries.js`. The cache defaults are set in `src/main.jsx`.
+- The API is simulated in the browser: data is per browser, not shared between devices.
+- Medicine data is demo data, not medical advice.

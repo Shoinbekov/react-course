@@ -14,6 +14,7 @@ const AboutPage = lazy(() => import('./pages/AboutPage'))
 const LoginPage = lazy(() => import('./pages/LoginPage'))
 const SignupPage = lazy(() => import('./pages/SignupPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
+const OrdersPage = lazy(() => import('./pages/OrdersPage'))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 
 // App.jsx only describes routes. Page state lives in the pages (or in the URL).
@@ -34,6 +35,7 @@ export default function App() {
         {/* Pages below need a logged-in user. */}
         <Route element={<ProtectedRoute />}>
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="orders" element={<OrdersPage />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />

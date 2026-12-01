@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import AlternativesList from '../components/AlternativesList'
 import Badge from '../components/Badge'
@@ -6,7 +7,9 @@ import Rating from '../components/Rating'
 import Spinner from '../components/Spinner'
 import StatusMessage from '../components/StatusMessage'
 import StockBadge from '../components/StockBadge'
+import { useAuth } from '../hooks/useAuth'
 import { useMedicine } from '../hooks/useMedicineData'
+import { usePersonal } from '../hooks/usePersonal'
 import { formatDate, formatPrice } from '../utils/format'
 
 export default function MedicineDetailsPage() {
@@ -15,11 +18,30 @@ export default function MedicineDetailsPage() {
   const navigate = useNavigate()
   const justCreated = location.state?.created === true
   const { data: m, error, isPending, refetch } = useMedicine(id)
+  const { user } = useAuth()
+  const personal = usePersonal()
+  const [quantity, setQuantity] = useState(1)
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState(null)
 
   // Back goes to the previous page if there is one (keeps catalog filters), otherwise to the list.
   function goBack() {
     if (location.key !== 'default') navigate(-1)
     else navigate('/items')
+  }
+
+  async function run(action, successText) {
+    setBusy(true)
+    setNotice(null)
+    try {
+      await action()
+      setNotice({ type: 'success', text: successText })
+      refetch() // the stock may have changed
+    } catch (err) {
+      setNotice({ type: 'error', text: err.message })
+    } finally {
+      setBusy(false)
+    }
   }
 
   if (isPending) return <Spinner label="Loading medicine…" />
@@ -37,6 +59,8 @@ export default function MedicineDetailsPage() {
       </StatusMessage>
     )
   }
+
+  const favorite = personal.isFavorite(m.id)
 
   return (
     <article className="details">
@@ -82,8 +106,49 @@ export default function MedicineDetailsPage() {
         <aside className="panel details__buy">
           <span className="price price--big">{formatPrice(m.price)}</span>
           <StockBadge inStock={m.inStock} />
-          {/* key: a new medicine → a fresh QuantityPicker with quantity = 1 */}
-          <QuantityPicker key={m.id} price={m.price} max={m.inStock} />
+          <QuantityPicker
+            price={m.price}
+            max={m.inStock}
+            value={Math.min(quantity, Math.max(1, m.inStock))}
+            onChange={setQuantity}
+          />
+
+          {user ? (
+            <>
+              <button
+                type="button"
+                className="btn"
+                disabled={busy || m.inStock === 0}
+                onClick={() =>
+                  run(async () => {
+                    await personal.buy(m, quantity)
+                    setQuantity(1)
+                  }, `Ordered ${quantity} package(s). See "My orders".`)
+                }
+              >
+                {busy ? 'Saving…' : 'Buy'}
+              </button>
+              <button
+                type="button"
+                className="btn btn--ghost"
+                disabled={busy}
+                onClick={() =>
+                  run(
+                    () => personal.toggleFavorite(m.id),
+                    favorite ? 'Removed from favorites.' : 'Added to favorites.',
+                  )
+                }
+              >
+                {favorite ? '♥ In favorites' : '♡ Add to favorites'}
+              </button>
+            </>
+          ) : (
+            <p className="muted">
+              <Link to="/login">Log in</Link> to buy this medicine and save it to favorites.
+            </p>
+          )}
+
+          {notice && <div className={`notice notice--${notice.type}`}>{notice.text}</div>}
         </aside>
       </div>
 
